@@ -7,6 +7,7 @@
 
   const API_URL = "https://script.google.com/macros/s/AKfycbzBOlPfJiuppgeAYwZbQapX60-Sbu0Dpluw375SGiewZyCj_Qra7A4EKcHAqsjpAhgpCg/exec";
   const SESSION_STORE_KEY = "hcy_6d_dr_session_v3";
+  const BRIDGE_STORE_KEY = "hcy_6d_dr_bridge_v3";
   const PREFS_STORE_KEY = "hcy_6d_dr_prefs_v3";
 
   // Populate 6D01..6D35 in the Sign-In form
@@ -36,15 +37,28 @@
 
   function loadTabSession() {
     try {
-      return JSON.parse(sessionStorage.getItem(SESSION_STORE_KEY) || "null");
+      const tab = JSON.parse(sessionStorage.getItem(SESSION_STORE_KEY) || "null");
+      if (tab && tab.seat && tab.sessionToken) return tab;
+      const br = JSON.parse(localStorage.getItem(BRIDGE_STORE_KEY) || "null");
+      if (br && br.seat && br.sessionToken) return { seat: br.seat, sessionToken: br.sessionToken };
+      return null;
     } catch (_) {
       return null;
     }
   }
   function saveTabSession(obj) {
     try {
-      if (!obj) sessionStorage.removeItem(SESSION_STORE_KEY);
-      else sessionStorage.setItem(SESSION_STORE_KEY, JSON.stringify(obj));
+      if (!obj) {
+        sessionStorage.removeItem(SESSION_STORE_KEY);
+        localStorage.removeItem(BRIDGE_STORE_KEY);
+      } else {
+        sessionStorage.setItem(SESSION_STORE_KEY, JSON.stringify(obj));
+        localStorage.setItem(BRIDGE_STORE_KEY, JSON.stringify({
+          seat: obj.seat,
+          sessionToken: obj.sessionToken,
+          updatedAt: Date.now()
+        }));
+      }
     } catch (_) {}
   }
 
@@ -634,6 +648,16 @@
         portalData.catchupPack.scorePct = resp.officialScorePct;
       }
       renderHeaderAndNav();
+      try {
+        if (authSession && authSession.seat && authSession.sessionToken) {
+          localStorage.setItem(BRIDGE_STORE_KEY, JSON.stringify({
+            seat: authSession.seat,
+            sessionToken: authSession.sessionToken,
+            lastCompletedDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Hong_Kong" }),
+            updatedAt: Date.now()
+          }));
+        }
+      } catch (_) {}
 
       submitBtn.textContent = `✓ Submitted · ${resp.scorePct}% (${resp.correctCount} / ${resp.totalQ})`;
       const banner = document.getElementById("dr-result-banner");
